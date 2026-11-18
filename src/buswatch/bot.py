@@ -414,6 +414,7 @@ async def on_callback(update: Update, context: ContextTypes.DEFAULT_TYPE) -> Non
         bus_type = classify_vehicle(t.vehicle)
         await query.edit_message_text(
             f"<b>{t.company}</b>\n\n"
+            f"• Route: {t.direction.label}\n"
             f"• Date: {pretty_date(t.date)}\n"
             f"• Time: {t.depart_time} → {t.arrive_time}\n"
             f"• Bus Type: {bus_type}\n"
