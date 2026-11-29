@@ -47,9 +47,9 @@ uv run python -m buswatch
 - Run tests: `uv run pytest`
 
 ## CI/CD
-- GitHub Actions in `.github/workflows/deploy.yml`:
+- GitHub Actions in `.github/workflows/ci.yml`:
   - Push triggers: lint (`ruff check`), type check (`ty check`), tests (`pytest`)
-  - Deploy: SSH to VPS, pull code, sync, restart service
+- Deployment: FadeHost auto-deploys on push to `main`; no deploy job in Actions
 
 ## Key Facts for Agents
 - **Poll interval**: 15 minutes (POLL_INTERVAL = 15 min)
