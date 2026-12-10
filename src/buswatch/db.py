@@ -6,6 +6,7 @@ from datetime import UTC, datetime
 
 import aiosqlite
 
+from buswatch.i18n import DEFAULT_LANG
 from buswatch.models import Direction, NormalizedTrip
 
 _SCHEMA = """
@@ -22,7 +23,8 @@ CREATE TABLE IF NOT EXISTS users (
     chat_id     INTEGER PRIMARY KEY,
     name        TEXT,
     username    TEXT,
-    first_seen  TEXT NOT NULL
+    first_seen  TEXT NOT NULL,
+    language    TEXT NOT NULL DEFAULT 'en'
 );
 
 CREATE TABLE IF NOT EXISTS seat_history (
@@ -83,6 +85,13 @@ class Database:
                 """
             )
             await self.conn.execute("DROP TABLE settings_old")
+        # 3) Add the per-user language column to older databases.
+        async with self.conn.execute("PRAGMA table_info(users)") as cur:
+            user_cols = {row["name"] for row in await cur.fetchall()}
+        if "language" not in user_cols:
+            await self.conn.execute(
+                "ALTER TABLE users ADD COLUMN language TEXT NOT NULL DEFAULT 'en'"
+            )
         await self._conn.commit()
 
     async def close(self) -> None:
@@ -175,7 +184,7 @@ class Database:
         """All users with their watch (if any), for the web table."""
         async with self.conn.execute(
             """
-            SELECT u.chat_id, u.name, u.username, u.first_seen,
+            SELECT u.chat_id, u.name, u.username, u.first_seen, u.language,
                    s.direction, s.company, s.watch_date, s.updated_at
             FROM users u
             LEFT JOIN settings s ON s.chat_id = u.chat_id
@@ -184,6 +193,28 @@ class Database:
         ) as cur:
             rows = await cur.fetchall()
         return [dict(row) for row in rows]
+
+    async def get_user_language(self, chat_id: int) -> str:
+        """Preferred language code for a chat; 'en' when unknown."""
+        async with self.conn.execute(
+            "SELECT language FROM users WHERE chat_id = ?", (chat_id,)
+        ) as cur:
+            row = await cur.fetchone()
+        if row is None or not row["language"]:
+            return DEFAULT_LANG
+        return row["language"]
+
+    async def set_user_language(self, chat_id: int, language: str) -> None:
+        """Store the chat's preferred language, creating the user row if needed."""
+        await self.conn.execute(
+            """
+            INSERT INTO users (chat_id, first_seen, language)
+            VALUES (?, ?, ?)
+            ON CONFLICT(chat_id) DO UPDATE SET language = excluded.language
+            """,
+            (chat_id, _now_iso(), language),
+        )
+        await self.conn.commit()
 
     async def get_all_watches(self) -> list[tuple[int, int, Direction, str | None, str | None]]:
         """All (id, chat_id, direction, watch_date, company) rows that have opted in to watching."""

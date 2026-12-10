@@ -135,6 +135,51 @@ async def test_users_upsert_and_list(db: Database):
     assert row["watch_date"] == "2026-10-26"
 
 
+async def test_language_defaults_and_updates(db: Database):
+    assert await db.get_user_language(CHAT_A) == "en"
+
+    await db.upsert_user(CHAT_A, "Alice", "alice")
+    assert await db.get_user_language(CHAT_A) == "en"
+
+    await db.set_user_language(CHAT_A, "km")
+    assert await db.get_user_language(CHAT_A) == "km"
+
+    # refreshing the profile must not reset the chosen language
+    await db.upsert_user(CHAT_A, "Alice2", "alice2")
+    assert await db.get_user_language(CHAT_A) == "km"
+
+
+async def test_connect_migrates_users_language_column(tmp_path):
+    import aiosqlite
+
+    path = str(tmp_path / "old.db")
+    async with aiosqlite.connect(path) as conn:
+        await conn.execute(
+            """
+            CREATE TABLE users (
+                chat_id INTEGER PRIMARY KEY,
+                name TEXT,
+                username TEXT,
+                first_seen TEXT NOT NULL
+            )
+            """
+        )
+        await conn.execute(
+            "INSERT INTO users (chat_id, name, first_seen) VALUES (?, ?, ?)",
+            (CHAT_A, "Old", "2026-01-01T00:00:00+00:00"),
+        )
+        await conn.commit()
+
+    database = Database(path)
+    await database.connect()
+    try:
+        assert await database.get_user_language(CHAT_A) == "en"
+        await database.set_user_language(CHAT_A, "km")
+        assert await database.get_user_language(CHAT_A) == "km"
+    finally:
+        await database.close()
+
+
 async def test_first_sighting_below_threshold_alerts(db: Database):
     # no prior history, seats already low -> alert
     low = await _low_trips_for_user(db, CHAT_A, [_trip(3)])
