@@ -193,7 +193,7 @@ _STRINGS: dict[str, dict[str, str]] = {
     },
     "label_route": {
         "en": "Route",
-        "km": "ផ្លូវធ្វើដំណើរ",
+        "km": "ទិសដៅ",
     },
     "label_date": {
         "en": "Date",
