@@ -218,6 +218,20 @@ async def test_realert_after_interval(db: Database):
     assert len(low) == 1
 
 
+async def test_realert_accepts_naive_timestamp(db: Database):
+    # older rows may lack a timezone; treat them as UTC
+    trip = _trip(3)
+    await db.insert_history(CHAT_A, trip, True)
+    old = (datetime.now(UTC) - timedelta(hours=7)).replace(tzinfo=None).isoformat()
+    await db.conn.execute(
+        "UPDATE seat_history SET polled_at = ? WHERE chat_id = ?", (old, CHAT_A)
+    )
+    await db.conn.commit()
+
+    low = await _low_trips_for_user(db, CHAT_A, [_trip(3)])
+    assert len(low) == 1
+
+
 async def test_user_histories_are_independent(db: Database):
     # A saw a drop already (alerted); B's first sighting is the same low trip -> B alerts
     await _low_trips_for_user(db, CHAT_A, [_trip(12)])
