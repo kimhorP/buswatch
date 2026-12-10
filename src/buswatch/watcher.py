@@ -64,7 +64,10 @@ async def _low_trips_for_user(
                 should_alert = True  # transitioned from above threshold into low
             elif last_alert is not None:
                 last_dt = datetime.fromisoformat(last_alert)
-                if (now - last_dt) >= REALERT_INTERVAL:
+                if last_dt.tzinfo is None:
+                    last_dt = last_dt.replace(tzinfo=UTC)
+                elapsed = now.timestamp() - last_dt.timestamp()
+                if elapsed >= REALERT_INTERVAL.total_seconds():
                     should_alert = True  # re-alert after interval while still low
 
         history_rows.append((trip, should_alert))
