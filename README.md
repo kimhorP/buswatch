@@ -39,6 +39,7 @@ That starts everything in one process: the Telegram bot (long polling), the watc
 | `/watch [date]` | Follow a direction (`dd-mm-yy` date, e.g. `20-10-26`) and get alerts |
 | `/check [date]` | Live on-demand seat lookup — date → direction → company → vehicle → time |
 | `/unwatch` | Stop alerts |
+| `/language` | Switch the bot between English and Khmer |
 
 ## Data sources
 

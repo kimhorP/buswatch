@@ -114,3 +114,12 @@ def test_format_alert_groups_by_company():
     assert "3 left" in text
     # Larryta trips sorted by depart time
     assert text.index("06:00") < text.index("23:00")
+
+
+def test_format_alert_khmer():
+    text = format_alert([_trip(0)], Direction.PP_SR, "km")
+    assert "សំបុត្រជិតអស់ហើយ" in text
+    assert "ភ្នំពេញ → សៀមរាប" in text
+    assert "សំបុត្រលក់អស់ហើយ" in text
+    assert "22 តុលា 2026" in text
+    assert "ឡានតូច" in text

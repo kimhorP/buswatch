@@ -18,6 +18,7 @@ uv run python -m buswatch
 - `/watch [dd-mm-yy]` - Start watching a date for a direction (PP_SR or SR_PP), each call adds a new watch
 - `/check [dd-mm-yy]` - Live seat availability check for a date
 - `/unwatch` - List current watches and stop one, or stop all if only one exists
+- `/language` - Choose English or Khmer; the choice is stored per chat and applies to commands and alerts
 
 ## Architecture
 - **Bot** (`src/buswatch/bot.py`) - Telegram command handler
@@ -57,7 +58,7 @@ uv run python -m buswatch
 - **Watched direction**: Multiple per user (each `/watch` adds a new watch)
 - **Re-alert interval**: Every 6 hours (REALERT_INTERVAL) while seats ≤7
 - **Data sources**: Larryta (JSON), SalyVIP (JSON), CamboLink21 (HTML)
-- **Database schema**: `settings` (id, chat_id, direction, company, watch_date, updated_at) + `seat_history` (chat_id, company, date, direction, depart_time, vehicle, seats_available, etc.)
+- **Database schema**: `settings` (id, chat_id, direction, company, watch_date, updated_at) + `users` (chat_id, name, username, first_seen, language) + `seat_history` (chat_id, company, date, direction, depart_time, vehicle, seats_available, etc.)
 - **Web page**: Lists all users with their watch status (direction, company, watch date)
 - **Seed data**: `data/buswatch.db` is created on first run via `uv sync`
 - **Security**: see `security.md` for secrets handling, third-party site interaction rules, and Telegram security guidelines

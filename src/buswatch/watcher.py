@@ -10,7 +10,8 @@ import httpx
 
 from buswatch.config import POLL_INTERVAL, REALERT_INTERVAL, THRESHOLD, TZ
 from buswatch.db import Database
-from buswatch.models import Direction, NormalizedTrip, classify_vehicle
+from buswatch.i18n import DEFAULT_LANG, direction_label, pretty_date, tr, vehicle_label
+from buswatch.models import Direction, NormalizedTrip
 from buswatch.sources import ALL_SOURCES
 from buswatch.sources.base import SourceError
 
@@ -116,35 +117,30 @@ async def poll_once(db: Database, http: httpx.AsyncClient) -> dict[int, list[Nor
     return alerts
 
 
-def _bus_type(trip: NormalizedTrip) -> str:
-    return classify_vehicle(trip.vehicle)
-
-
-def pretty_date(iso: str) -> str:
-    try:
-        return datetime.fromisoformat(iso[:10]).strftime("%d %b %Y")
-    except ValueError:
-        return iso
-
-
-def format_alert(trips: list[NormalizedTrip], direction: Direction) -> str:
-    """One consolidated message per poll cycle."""
-    lines = [f"🪑 Low seats — {direction.label}\n"]
+def format_alert(
+    trips: list[NormalizedTrip], direction: Direction, lang: str = DEFAULT_LANG
+) -> str:
+    """One consolidated message per poll cycle, in the user's language."""
+    lines = [tr("low_seats_header", lang, direction=direction_label(direction, lang)) + "\n"]
     by_company: dict[str, list[NormalizedTrip]] = {}
-    for t in sorted(trips, key=lambda t: (t.company, t.depart_time)):
-        by_company.setdefault(t.company, []).append(t)
+    for trip in sorted(trips, key=lambda t: (t.company, t.depart_time)):
+        by_company.setdefault(trip.company, []).append(trip)
 
     for company, company_trips in by_company.items():
         lines.append(f"<b>{company}</b>")
-        for t in company_trips:
-            seats = "sold out" if t.seats_available == 0 else f"{t.seats_available} left"
-            price = f"{t.price:g} {t.currency}"
+        for trip in company_trips:
+            seats = (
+                tr("sold_out", lang)
+                if trip.seats_available == 0
+                else tr("seats_left", lang, n=trip.seats_available)
+            )
+            price = f"{trip.price:g} {trip.currency}"
             lines.append("")
-            lines.append(f"• Date: {pretty_date(t.date)}")
-            lines.append(f"• Time: {t.depart_time} → {t.arrive_time}")
-            lines.append(f"• Bus Type: {_bus_type(t)}")
-            lines.append(f"• Remaining Seats: {seats}")
-            lines.append(f"• Price: {price}")
+            lines.append(f"• {tr('label_date', lang)}: {pretty_date(trip.date, lang)}")
+            lines.append(f"• {tr('label_time', lang)}: {trip.depart_time} → {trip.arrive_time}")
+            lines.append(f"• {tr('label_bus_type', lang)}: {vehicle_label(trip.vehicle, lang)}")
+            lines.append(f"• {tr('label_seats', lang)}: {seats}")
+            lines.append(f"• {tr('label_price', lang)}: {price}")
         lines.append("")
 
     return "\n".join(lines).strip()
@@ -179,6 +175,7 @@ async def watcher_loop(db: Database, send_alert) -> None:
                 for chat_id, low in alerts.items():
                     direction = dir_by_chat.get(chat_id)
                     if direction is not None:
-                        await send_alert(chat_id, format_alert(low, direction))
+                        lang = await db.get_user_language(chat_id)
+                        await send_alert(chat_id, format_alert(low, direction, lang))
             except Exception:
                 log.exception("Poll cycle failed")
